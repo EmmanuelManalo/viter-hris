@@ -1,5 +1,4 @@
 <?php
-
 //  set http header
 require '../../../../core/header.php';
 // use needed functions
@@ -28,6 +27,13 @@ if($_SERVER['REQUEST_METHOD'] == 'GET'){
 // UPDATE / PUT
 if($_SERVER['REQUEST_METHOD'] == 'PUT'){
     $result = require 'update.php';
+    sendResponse($result);
+    exit;
+}
+
+// DELETE / DELETE
+if($_SERVER['REQUEST_METHOD'] == 'DELETE'){
+    $result = require 'delete.php';
     sendResponse($result);
     exit;
 }
