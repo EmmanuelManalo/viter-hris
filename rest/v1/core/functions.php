@@ -1,7 +1,10 @@
 <?php 
 
-require 'Database.php';
-require 'Response.php';
+require_once 'Database.php';
+require_once 'Response.php';
+require_once __DIR__ . '/../lib/jwt/vendor/autoload.php';
+
+use Firebase\JWT\JWT;
 
 function checkDbConnection(){
     try{
@@ -17,6 +20,118 @@ function checkDbConnection(){
     $response->setData($error);
     $response->send();
     exit;
+    }
+}
+
+function checkLogin($object){
+    $response = new Response();
+    $query = $object->readLogin();
+    if($query->rowCount() == 0){
+        $response->setSuccess(false);
+        $error = [];
+        $error['count'] = 0;
+        $error['success'] = false;
+        $error['error'] = 'Invalid email or password.';
+        $error['error_type'] = 'invalid_account';
+        $response->setData($error);
+        $response->send();
+        exit;
+    }
+    return $query;
+}
+
+function loginAccess(
+    $password,
+    $hash_password,
+    $email,
+    $row,
+    $result,
+    $key
+    ){
+    $response = new Response();
+    $error = [];
+    $returnData = [];
+    if(password_verify($password, $hash_password)){
+        try{
+            // $user_key = $row['users_password'];
+            $firstName = $row['users_first_name'];
+            $lastName = $row['users_last_name'];
+            $fNameLetter = mb_substr($firstName, 0, 1);
+            $lNameLetter = mb_substr($lastName, 0, 1);
+            $nickName = "{$fNameLetter}{$lNameLetter}";
+            $payload = array(
+                "iss" => "localhost",
+                "aud" => "tm",
+                "iat" => time(),
+                "data" => array(
+                    "email" => $email,
+                    "data"=> $row, 
+                    "user_key"=> $row['users_password'],
+                    "nickName"=> $nickName
+                ),
+            );
+            $jwt = JWT::encode($payload, $key, "HS256");
+            
+            unset($row['users_password']); // password removed
+            http_response_code(200);
+            $returnData['data'] = [
+                ...(array)$row,
+                // ...['user_key'=>$user_key],
+                ...['nickName'=>$nickName],
+                ...['server_date'=> date("Y-m-d")],
+                ...['jwt'=> $jwt],
+            ];
+            $returnData['count'] = $result->rowCount();
+            $returnData['success'] = true;
+            $returnData['message'] = 'Access granted';
+            $returnData['server_datetime'] = date("Y-m-d H:i:s");
+            $response->setData($returnData);
+            $response->send();
+            exit;
+        }catch(Throwable $e){
+            returnHandleError('Error', "Login Error", $e->getMessage());
+        }
+    }else{
+        returnHandleError('Invalid email or password', "Login Error");
+    }
+}
+
+function tokenUser($object,$token,$key){
+    $response = new Response();
+    $returnData = [];
+    // IF NOT TOKEN EXIST THEN VALIDATE
+    if(empty($token)) returnHandleError('No token found','Invalid credentials');
+    try{
+        $decoded = JWT::decode($token, $key, ['HS256']);
+        $object->users_email = $decoded->data->email;
+        $result = checkLogin($object);
+        $row = $result->fetch(PDO::FETCH_ASSOC);
+        if(!isset($decoded->data->data)) throw new Error('Invalid account');
+        if(!isset($row)) throw new Error('Invalid account');
+        $databasePassword = $row['users_password'];
+        $tokenPassword = $decoded->data->data->users_password;
+        $isUserKeyMatched = true;
+        if($databasePassword != $tokenPassword) throw new Error('Invalid account');
+
+        http_response_code(200);
+        $returnData['data'] = [
+            ...(array)$row,
+            ...[
+                'user_is_key_matched' => $isUserKeyMatched,
+                'role' => strtolower($decoded->data->data->role_name),
+                'nickName' => strtolower($decoded->data->nickName),
+                'server_date' => date('Y-m-d H:i:s'),
+            ]
+        ];
+        $returnData['count'] = $result->rowCount();
+        $returnData['success'] = true;
+        $returnData['message'] = 'Access granted';
+        $returnData['server_datetime'] = date('Y-m-d H:i:s');
+        $response->setData($returnData);
+        $response->send();
+        exit; 
+    }catch(Throwable $e){
+        returnHandleError('Error', 'Login Error', $e->getMessage());
     }
 }
 

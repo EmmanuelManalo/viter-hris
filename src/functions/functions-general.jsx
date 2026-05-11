@@ -9,6 +9,7 @@ export const setTimezone = "Asia/Manila";
 
 // ROLES VARIABLE
 export const urlDeveloper = "developer";
+export const urlAdmin = "admin";
 
 // dev API KEY
 export const devKey = "123devkey";
@@ -75,4 +76,8 @@ export const getUrlParam = (id) => {
   // const param = urlParams.get(id);
   // return param;
   return urlParams;
+};
+
+export const setStorageRoute = (jwt) => {
+  localStorage.setItem("hristoken", JSON.stringify({ token: jwt }));
 };

@@ -147,7 +147,6 @@ class Users
                  "total" => $this->total,
             ]);
         }catch(PDOException $e){
-            returnError($e);
             $query = false;
         }
         return $query;
@@ -166,6 +165,24 @@ class Users
                 "users_password" => $this->users_password,
                 "users_updated" => $this->users_updated,
                 "users_aid" => $this->users_aid,
+            ]);
+        } catch(PDOException $e){ 
+            $query = false;
+        }
+        return $query;
+    }
+
+    public function resetPassword(){
+        try {
+            $sql = "update {$this->tblSettingsUsers} set ";
+            $sql .= "users_key = :users_key, ";
+            $sql .= "users_updated = :users_updated ";
+            $sql .= "where users_email = :users_email ";
+            $query = $this->connection->prepare($sql);
+            $query->execute([
+                "users_key" => $this->users_key,
+                "users_updated" => $this->users_updated,
+                "users_email" => $this->users_email,
             ]);
         } catch(PDOException $e){ 
             $query = false;
@@ -246,11 +263,31 @@ class Users
         try{
             $sql = "select ";
             $sql .= " users_first_name ";
-            $sql .= " from {$this->tblSettingsRoles} ";
+            $sql .= " from {$this->tblSettingsUsers} ";
             $sql .= " where users_first_name = :users_first_name ";
             $query = $this->connection->prepare($sql);
             $query->execute([
                 "users_first_name" => $this->users_first_name,
+            ]);
+        }catch(PDOException $e){ 
+            $query = false;
+        }
+        return $query;
+    }
+
+    public function readLogin(){
+        try{
+            $sql = "select ";
+            $sql .= " * ";
+            $sql .= " from {$this->tblSettingsUsers} as user, ";
+            $sql .= " {$this->tblSettingsRoles} as role ";
+            $sql .= " where ";
+            $sql .= " user.users_role_id = role.role_aid ";
+            $sql .= " and user.users_is_active = 1 ";
+            $sql .= " and user.users_email = :users_email ";
+            $query = $this->connection->prepare($sql);
+            $query->execute([
+                "users_email" => $this->users_email,
             ]);
         }catch(PDOException $e){ 
             $query = false;
